@@ -14,14 +14,15 @@
   const aaCheckbox = document.getElementById("aaCheckbox");
   const clearAllBtn = document.getElementById("clearAllBtn");
 
+  const HTML_ESCAPES = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  };
   function escapeHtml(str) {
-    return String(str).replace(/[&<>"]/g, (m) => {
-      if (m === "&") return "&amp;";
-      if (m === "<") return "&lt;";
-      if (m === ">") return "&gt;";
-      if (m === '"') return "&quot;";
-      return m;
-    });
+    return String(str).replace(/[&<>"']/g, (m) => HTML_ESCAPES[m]);
   }
 
   function renderLists() {
@@ -32,24 +33,14 @@
         .map(
           (f, index) =>
             `<div class="list-item" data-index="${index}" data-type="xml">
-          <span class="material-symbols-outlined">description</span>
-          <span class="file-name">${escapeHtml(f.name)}</span>
-          <button class="remove-btn" data-index="${index}" data-type="xml" title="Remove file">
-            <span class="material-symbols-outlined">close</span>
-          </button>
-        </div>`,
+              <span class="material-symbols-outlined">description</span>
+              <span class="file-name">${escapeHtml(f.name)}</span>
+              <button class="remove-btn" data-index="${index}" data-type="xml" title="Remove file" aria-label="Remove ${escapeHtml(f.name)}">
+                <span class="material-symbols-outlined">close</span>
+              </button>
+            </div>`,
         )
         .join("");
-
-      document
-        .querySelectorAll("#xmlListContainer .remove-btn")
-        .forEach((btn) => {
-          btn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            const index = parseInt(btn.dataset.index);
-            removeFile("xml", index);
-          });
-        });
     }
 
     if (pngFiles.length === 0) {
@@ -59,24 +50,14 @@
         .map(
           (f, index) =>
             `<div class="list-item" data-index="${index}" data-type="png">
-          <span class="material-symbols-outlined">image</span>
-          <span class="file-name">${escapeHtml(f.name)}</span>
-          <button class="remove-btn" data-index="${index}" data-type="png" title="Remove file">
-            <span class="material-symbols-outlined">close</span>
-          </button>
-        </div>`,
+              <span class="material-symbols-outlined">image</span>
+              <span class="file-name">${escapeHtml(f.name)}</span>
+              <button class="remove-btn" data-index="${index}" data-type="png" title="Remove file" aria-label="Remove ${escapeHtml(f.name)}">
+                <span class="material-symbols-outlined">close</span>
+              </button>
+            </div>`,
         )
         .join("");
-
-      document
-        .querySelectorAll("#pngListContainer .remove-btn")
-        .forEach((btn) => {
-          btn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            const index = parseInt(btn.dataset.index);
-            removeFile("png", index);
-          });
-        });
     }
 
     updateClearAllButton();
@@ -108,7 +89,7 @@
     const total = xmlFiles.length + pngFiles.length;
     if (total > 0) {
       clearAllBtn.style.display = "flex";
-      clearAllBtn.textContent = `Clear All (${total})`;
+      clearAllBtn.innerHTML = `<span class="material-symbols-outlined">delete_forever</span> Clear All (${total})`;
     } else {
       clearAllBtn.style.display = "none";
     }
@@ -125,11 +106,25 @@
       } else {
         statusText.textContent = `Loaded ${xmlFiles.length} XML, ${pngFiles.length} PNG`;
       }
-    } else if (type === "info") {
-      statusText.textContent = msg || "Ready";
     } else {
       statusText.textContent = msg || "Ready";
     }
+  }
+
+  function fileKey(f) {
+    return `${f.name}::${f.size}::${f.lastModified}`;
+  }
+
+  function mergeFiles(existing, incoming) {
+    const seen = new Set(existing.map((x) => fileKey(x.file)));
+    const merged = existing.slice();
+    for (const f of incoming) {
+      if (!seen.has(fileKey(f))) {
+        merged.push({ name: f.name, file: f });
+        seen.add(fileKey(f));
+      }
+    }
+    return merged;
   }
 
   function handleFiles(files, type) {
@@ -139,14 +134,12 @@
       return false;
     });
 
-    if (validFiles.length === 0) {
-      return false;
-    }
+    if (validFiles.length === 0) return false;
 
     if (type === "xml") {
-      xmlFiles = validFiles.map((f) => ({ name: f.name, file: f }));
+      xmlFiles = mergeFiles(xmlFiles, validFiles);
     } else if (type === "png") {
-      pngFiles = validFiles.map((f) => ({ name: f.name, file: f }));
+      pngFiles = mergeFiles(pngFiles, validFiles);
     }
     renderLists();
     return true;
@@ -157,22 +150,19 @@
     const pngFilesFound = [];
 
     for (const file of files) {
-      if (file.name.toLowerCase().endsWith(".xml")) {
-        xmlFilesFound.push(file);
-      } else if (file.name.toLowerCase().endsWith(".png")) {
+      if (file.name.toLowerCase().endsWith(".xml")) xmlFilesFound.push(file);
+      else if (file.name.toLowerCase().endsWith(".png"))
         pngFilesFound.push(file);
-      }
     }
 
     let hasFiles = false;
 
     if (xmlFilesFound.length > 0) {
-      xmlFiles = xmlFilesFound.map((f) => ({ name: f.name, file: f }));
+      xmlFiles = mergeFiles(xmlFiles, xmlFilesFound);
       hasFiles = true;
     }
-
     if (pngFilesFound.length > 0) {
-      pngFiles = pngFilesFound.map((f) => ({ name: f.name, file: f }));
+      pngFiles = mergeFiles(pngFiles, pngFilesFound);
       hasFiles = true;
     }
 
@@ -180,12 +170,69 @@
       renderLists();
       updateStatus(
         "info",
-        `Loaded ${xmlFiles.length} XML and ${pngFiles.length} PNG from folder`,
+        `Loaded ${xmlFiles.length} XML and ${pngFiles.length} PNG total`,
       );
       return true;
     }
 
+    updateStatus("info", "No XML or PNG files found in folder");
     return false;
+  }
+
+  function setupListDelegation() {
+    const handler = (e) => {
+      const btn = e.target.closest(".remove-btn");
+      if (!btn) return;
+      e.stopPropagation();
+      const index = parseInt(btn.dataset.index, 10);
+      const type = btn.dataset.type;
+      if (Number.isNaN(index)) return;
+      removeFile(type, index);
+    };
+    xmlListContainer.addEventListener("click", handler);
+    pngListContainer.addEventListener("click", handler);
+  }
+
+  function readAllEntries(entries) {
+    const allFiles = [];
+    const processEntry = (entry) =>
+      new Promise((resolve) => {
+        if (entry.isFile) {
+          entry.file((file) => {
+            allFiles.push(file);
+            resolve();
+          });
+        } else if (entry.isDirectory) {
+          const reader = entry.createReader();
+          const readEntries = () => {
+            reader.readEntries((batch) => {
+              if (batch.length === 0) resolve();
+              else Promise.all(batch.map(processEntry)).then(readEntries);
+            });
+          };
+          readEntries();
+        } else {
+          resolve();
+        }
+      });
+    return Promise.all(entries.map(processEntry)).then(() => allFiles);
+  }
+
+  function getEntriesFromDataTransfer(dataTransfer) {
+    const entries = [];
+    const items = dataTransfer.items;
+    if (!items) return entries;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (item.kind !== "file") continue;
+      const entry = item.webkitGetAsEntry?.() ?? null;
+      if (entry) entries.push(entry);
+    }
+    return entries;
+  }
+
+  function hasDirectory(entries) {
+    return entries.some((e) => e.isDirectory);
   }
 
   function setupDragAndDrop() {
@@ -212,70 +259,28 @@
       });
 
       zone.addEventListener("drop", (e) => {
-        const items = e.dataTransfer.items;
-        const files = [];
+        e.preventDefault();
+        e.stopPropagation();
 
-        let isFolder = false;
-        for (let i = 0; i < items.length; i++) {
-          const item = items[i];
-          if (item.kind === "file") {
-            const entry = item.webkitGetAsEntry
-              ? item.webkitGetAsEntry()
-              : null;
-            if (entry && entry.isDirectory) {
-              isFolder = true;
-              break;
-            }
-          }
+        const entries = getEntriesFromDataTransfer(e.dataTransfer);
+
+        if (entries.length === 0 && e.dataTransfer.files.length > 0) {
+          updateStatus(
+            "info",
+            "Drag and drop folder not supported here, use Load button.",
+          );
+          return;
         }
 
-        if (isFolder) {
-          const entries = [];
-          for (let i = 0; i < items.length; i++) {
-            const entry = items[i].webkitGetAsEntry
-              ? items[i].webkitGetAsEntry()
-              : null;
-            if (entry) {
-              entries.push(entry);
-            }
-          }
-
-          const allFiles = [];
-          const processEntry = (entry) => {
-            return new Promise((resolve) => {
-              if (entry.isFile) {
-                entry.file((file) => {
-                  allFiles.push(file);
-                  resolve();
-                });
-              } else if (entry.isDirectory) {
-                const reader = entry.createReader();
-                const readEntries = () => {
-                  reader.readEntries((entries) => {
-                    if (entries.length === 0) {
-                      resolve();
-                    } else {
-                      Promise.all(entries.map(processEntry)).then(readEntries);
-                    }
-                  });
-                };
-                readEntries();
-              } else {
-                resolve();
-              }
-            });
-          };
-
-          Promise.all(entries.map(processEntry)).then(() => {
-            if (allFiles.length > 0) {
-              handleFolderFiles(allFiles);
-            }
+        if (hasDirectory(entries)) {
+          readAllEntries(entries).then((allFiles) => {
+            if (allFiles.length > 0) handleFolderFiles(allFiles);
           });
-        } else {
-          const files = e.dataTransfer.files;
-          const type = zone.dataset.type;
-          handleFiles(files, type);
+          return;
         }
+
+        const type = zone.dataset.type;
+        handleFiles(e.dataTransfer.files, type);
       });
     });
 
@@ -285,94 +290,41 @@
 
     document.addEventListener("drop", (e) => {
       e.preventDefault();
-      const items = e.dataTransfer.items;
+      if (e.target instanceof Element && e.target.closest(".drop-zone")) return;
 
-      let isFolder = false;
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        if (item.kind === "file") {
-          const entry = item.webkitGetAsEntry ? item.webkitGetAsEntry() : null;
-          if (entry && entry.isDirectory) {
-            isFolder = true;
-            break;
-          }
-        }
+      const entries = getEntriesFromDataTransfer(e.dataTransfer);
+
+      if (entries.length === 0 && e.dataTransfer.files.length > 0) {
+        updateStatus(
+          "info",
+          "Drag and drop folder not supported here, use Load button.",
+        );
+        return;
       }
 
-      if (isFolder) {
-        const entries = [];
-        for (let i = 0; i < items.length; i++) {
-          const entry = items[i].webkitGetAsEntry
-            ? items[i].webkitGetAsEntry()
-            : null;
-          if (entry) {
-            entries.push(entry);
-          }
-        }
-
-        const allFiles = [];
-        const processEntry = (entry) => {
-          return new Promise((resolve) => {
-            if (entry.isFile) {
-              entry.file((file) => {
-                allFiles.push(file);
-                resolve();
-              });
-            } else if (entry.isDirectory) {
-              const reader = entry.createReader();
-              const readEntries = () => {
-                reader.readEntries((entries) => {
-                  if (entries.length === 0) {
-                    resolve();
-                  } else {
-                    Promise.all(entries.map(processEntry)).then(readEntries);
-                  }
-                });
-              };
-              readEntries();
-            } else {
-              resolve();
-            }
-          });
-        };
-
-        Promise.all(entries.map(processEntry)).then(() => {
-          if (allFiles.length > 0) {
-            handleFolderFiles(allFiles);
-          }
+      if (hasDirectory(entries)) {
+        readAllEntries(entries).then((allFiles) => {
+          if (allFiles.length > 0) handleFolderFiles(allFiles);
         });
-      } else {
-        const files = e.dataTransfer.files;
-        if (files.length > 0) {
-          const hasXml = Array.from(files).some((f) =>
-            f.name.toLowerCase().endsWith(".xml"),
-          );
-          const hasPng = Array.from(files).some((f) =>
-            f.name.toLowerCase().endsWith(".png"),
-          );
-
-          let loaded = false;
-          if (hasXml) {
-            const xmlFilesDropped = Array.from(files).filter((f) =>
-              f.name.toLowerCase().endsWith(".xml"),
-            );
-            if (xmlFilesDropped.length > 0) {
-              loaded = handleFiles(xmlFilesDropped, "xml");
-            }
-          }
-          if (hasPng) {
-            const pngFilesDropped = Array.from(files).filter((f) =>
-              f.name.toLowerCase().endsWith(".png"),
-            );
-            if (pngFilesDropped.length > 0) {
-              loaded = handleFiles(pngFilesDropped, "png");
-            }
-          }
-          if (!loaded) {
-            updateStatus("info", "No valid XML or PNG files found");
-          }
-        }
+        return;
       }
+
+      const files = e.dataTransfer.files;
+      if (files.length === 0) return;
+
+      const xmlFilesDropped = Array.from(files).filter((f) =>
+        f.name.toLowerCase().endsWith(".xml"),
+      );
+      const pngFilesDropped = Array.from(files).filter((f) =>
+        f.name.toLowerCase().endsWith(".png"),
+      );
+
+      let loaded = false;
+      if (xmlFilesDropped.length > 0)
+        loaded = handleFiles(xmlFilesDropped, "xml");
+      if (pngFilesDropped.length > 0)
+        loaded = handleFiles(pngFilesDropped, "png");
+      if (!loaded) updateStatus("info", "No valid XML or PNG files found");
     });
   }
 
@@ -412,6 +364,14 @@
       if (window.showDirectoryPicker) {
         try {
           const dir = await window.showDirectoryPicker();
+          const perm = await dir.queryPermission({ mode: "readwrite" });
+          if (perm !== "granted") {
+            const granted = await dir.requestPermission({ mode: "readwrite" });
+            if (granted !== "granted") {
+              alert("Write permission denied.");
+              return;
+            }
+          }
           outputFolder = dir;
           outputFolderLabel.textContent = dir.name;
           updateStatus("info", `Output: ${dir.name}`);
@@ -440,9 +400,7 @@
     let result = num / division;
     if (["x", "y", "frameX", "frameY"].includes(attr)) {
       result = Math.round(result * 2) / 2;
-      return Number.isInteger(result)
-        ? String(Math.round(result))
-        : String(result);
+      return String(result);
     } else {
       result = Math.round(result);
       result = Math.max(1, result);
@@ -480,17 +438,9 @@
     return result;
   }
 
-  function resizePNG(
-    imageData,
-    width,
-    height,
-    targetWidth,
-    targetHeight,
-    useAA,
-  ) {
+  function resizeLoadedImage(img, targetWidth, targetHeight, useAA) {
     return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => {
+      try {
         const canvas = document.createElement("canvas");
         canvas.width = targetWidth;
         canvas.height = targetHeight;
@@ -502,20 +452,27 @@
           (blob) => (blob ? resolve(blob) : reject(new Error("blob failed"))),
           "image/png",
         );
-      };
-      img.onerror = () => reject(new Error("load image failed"));
-      img.src = URL.createObjectURL(
-        new Blob([imageData], { type: "image/png" }),
-      );
+      } catch (e) {
+        reject(e);
+      }
     });
   }
 
-  function loadImageFromBlob(blob) {
+  function loadImageFromArrayBuffer(buffer) {
     return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(
+        new Blob([buffer], { type: "image/png" }),
+      );
       const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error("image size detection failed"));
-      img.src = URL.createObjectURL(blob);
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        resolve(img);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("image size detection failed"));
+      };
+      img.src = url;
     });
   }
 
@@ -640,13 +597,31 @@
     if (isProcessing) return;
     if (xmlFiles.length === 0 && pngFiles.length === 0) {
       alert("Please load XML and/or PNG files.");
-      updateStatus("error", "No files");
+      updateStatus("info", "No files");
       return;
     }
     if (!outputFolder) {
       alert("Select an output folder first.");
-      updateStatus("error", "No output folder");
+      updateStatus("info", "No output folder");
       return;
+    }
+
+    if (
+      typeof outputFolder === "object" &&
+      "requestPermission" in outputFolder
+    ) {
+      try {
+        const perm = await outputFolder.requestPermission({
+          mode: "readwrite",
+        });
+        if (perm !== "granted") {
+          alert("Write permission to the output folder was denied.");
+          updateStatus("info", "Permission denied");
+          return;
+        }
+      } catch (e) {
+        console.warn("requestPermission failed", e);
+      }
     }
 
     isProcessing = true;
@@ -691,14 +666,11 @@
         );
         try {
           const arrayBuffer = await pngFiles[i].file.arrayBuffer();
-          const blob = new Blob([arrayBuffer], { type: "image/png" });
-          const img = await loadImageFromBlob(blob);
+          const img = await loadImageFromArrayBuffer(arrayBuffer);
           const newWidth = Math.max(1, Math.round(img.width / division));
           const newHeight = Math.max(1, Math.round(img.height / division));
-          const resized = await resizePNG(
-            arrayBuffer,
-            img.width,
-            img.height,
+          const resized = await resizeLoadedImage(
+            img,
             newWidth,
             newHeight,
             useAA,
@@ -731,14 +703,24 @@
       if (isBatch) {
         msg += ` ZIP archive created with ${processedFiles.length} files.`;
       }
-      if (errors.length) msg += ` Errors: ${errors.join("; ")}`;
-      alert(
-        errors.length ? "Completed with errors.\n" + msg : "Complete!\n" + msg,
-      );
+
+      if (errors.length) {
+        console.error("Processing errors:", errors);
+        const shown = errors.slice(0, 5).join("\n• ");
+        const more =
+          errors.length > 5
+            ? `\n…and ${errors.length - 5} more (see browser console)`
+            : "";
+        alert(`Completed with ${errors.length} error(s):\n• ${shown}${more}`);
+        msg += ` Errors: ${errors.length} (see console)`;
+      } else {
+        alert("Complete!\n" + msg);
+      }
       updateStatus("info", msg);
     } catch (err) {
+      console.error(err);
       alert("Error: " + err.message);
-      updateStatus("error", err.message);
+      updateStatus("info", err.message);
     } finally {
       isProcessing = false;
       processBtn.disabled = false;
@@ -749,5 +731,6 @@
   document.getElementById("processBtn").addEventListener("click", processFiles);
 
   setupDragAndDrop();
+  setupListDelegation();
   renderLists();
 })();
