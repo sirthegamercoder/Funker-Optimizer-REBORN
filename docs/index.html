@@ -1,104 +1,185 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="apple-mobile-web-app-title" content="F.O.R" />
-  <meta name="description" content="Funker Optimizer REBORN is a remake of Funker Optimizer that features a new look while retaining the features of the original version" />
-  <meta name="keywords" content="fnf, friday night funkin, funker, optimizer, spritesheet, xml, png" />
-  <meta name="robots" content="notranslate" />
-  <title>Funker Optimizer REBORN (an web version)</title>
-  <link rel="stylesheet" href="style.css" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;1,400&display=swap" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0,1" />
-  <link rel="icon" type="image/png" href="assets/favicon-96x96.png" sizes="96x96" />
-  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
-  <link rel="shortcut icon" href="assets/favicon.ico" />
-  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
-  <link rel="manifest" href="assets/site.webmanifest" />
-</head>
-<body>
-  <div class="m3-card" id="app">
-    <div class="title-row">
-      <div class="title-left">
-        <span class="material-symbols-outlined icon-fix icon-heart">favorite</span>
-        <span class="m3-title-large">Funker Optimizer <span class="reborn-text">REBORN</span></span>
-      </div>
-      <span class="material-symbols-outlined icon-fix icon-star">stars</span>
-    </div>
-    <div class="m3-divider"></div>
-
-    <div class="m3-section">
-      <div class="m3-chip-row">
-        <span class="material-symbols-outlined">folder_open</span>
-        <span>File Selection</span>
-      </div>
-      <div class="file-group">
-        <button class="m3-btn" id="loadXmlBtn">
-          <span class="material-symbols-outlined">description</span> Load XML
-        </button>
-        <button class="m3-btn" id="loadPngBtn">
-          <span class="material-symbols-outlined">image</span> Load PNG
-        </button>
-        <button class="m3-btn m3-btn-danger" id="clearAllBtn" style="display:none;">
-          <span class="material-symbols-outlined">delete_forever</span> Clear All
-        </button>
-      </div>
-      <div class="drag-hint">
-        <span class="material-symbols-outlined">drag_indicator</span>
-        <span>Drag & drop files or <strong>folders</strong> containing XML/PNG files</span>
-      </div>
-    </div>
-
-    <div class="m3-section" style="margin-bottom: 10px;">
-      <div class="output-row">
-        <span class="output-label">
-          <span class="material-symbols-outlined">output</span>
-          Output folder: <span id="outputFolderLabel" style="color:#b0bec5;">not set</span>
-        </span>
-        <button class="m3-btn m3-btn-outlined" id="selectOutputBtn">
-          <span class="material-symbols-outlined">folder</span> Select
-        </button>
-      </div>
-    </div>
-
-    <div class="list-grid">
-      <div class="list-box drop-zone" id="xmlListBox" data-type="xml">
-        <div class="list-header">
-          <span class="material-symbols-outlined">description</span>
-          <span>XML Files</span>
-          <span class="drop-zone-badge">Drop XML here</span>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="apple-mobile-web-app-title" content="F.O.R" />
+    <meta
+      name="description"
+      content="Funker Optimizer REBORN is a remake of Funker Optimizer that features a new look while retaining the features of the original version"
+    />
+    <meta
+      name="keywords"
+      content="fnf, friday night funkin, funker, optimizer, spritesheet, xml, png"
+    />
+    <meta name="robots" content="notranslate" />
+    <title>Funker Optimizer REBORN (an web version)</title>
+    <link rel="stylesheet" href="style.css" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,300;0,400;0,500;0,700;1,400&display=swap"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0,1"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      href="assets/favicon-96x96.png"
+      sizes="96x96"
+    />
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+    <link rel="shortcut icon" href="assets/favicon.ico" />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="assets/apple-touch-icon.png"
+    />
+    <link rel="manifest" href="assets/site.webmanifest" />
+  </head>
+  <body>
+    <div class="m3-card" id="app">
+      <div class="title-row">
+        <div class="title-left">
+          <span class="material-symbols-outlined icon-fix icon-heart"
+            >favorite</span
+          >
+          <span class="m3-title-large"
+            >Funker Optimizer <span class="reborn-text">REBORN</span></span
+          >
         </div>
-        <div id="xmlListContainer"><div class="list-empty">No XML loaded</div></div>
+        <span class="material-symbols-outlined icon-fix icon-star">stars</span>
       </div>
-      <div class="list-box drop-zone" id="pngListBox" data-type="png">
-        <div class="list-header">
-          <span class="material-symbols-outlined">image</span>
-          <span>Image Files</span>
-          <span class="drop-zone-badge">Drop PNG here</span>
+      <div class="m3-divider"></div>
+
+      <div class="m3-section">
+        <div class="m3-chip-row">
+          <span class="material-symbols-outlined">folder_open</span>
+          <span>File Selection</span>
         </div>
-        <div id="pngListContainer"><div class="list-empty">No images loaded</div></div>
+        <div class="file-group">
+          <button class="m3-btn" id="loadXmlBtn">
+            <span class="material-symbols-outlined">description</span> Load XML
+          </button>
+          <button class="m3-btn" id="loadPngBtn">
+            <span class="material-symbols-outlined">image</span> Load PNG
+          </button>
+          <button
+            class="m3-btn m3-btn-danger"
+            id="clearAllBtn"
+            style="display: none"
+          >
+            <span class="material-symbols-outlined">delete_forever</span> Clear
+            All
+          </button>
+        </div>
+        <div class="drag-hint">
+          <span class="material-symbols-outlined">drag_indicator</span>
+          <span
+            >Drag & drop files or <strong>folders</strong> containing XML/PNG
+            files</span
+          >
+        </div>
+      </div>
+
+      <div class="m3-section" style="margin-bottom: 10px">
+        <div class="output-row">
+          <span class="output-label">
+            <span class="material-symbols-outlined">output</span>
+            Output folder:
+            <span id="outputFolderLabel" style="color: #b0bec5">not set</span>
+          </span>
+          <button class="m3-btn m3-btn-outlined" id="selectOutputBtn">
+            <span class="material-symbols-outlined">folder</span> Select
+          </button>
+        </div>
+      </div>
+
+      <div class="list-grid">
+        <div class="list-box drop-zone" id="xmlListBox" data-type="xml">
+          <div class="list-header">
+            <span class="material-symbols-outlined">description</span>
+            <span>XML Files</span>
+            <span class="drop-zone-badge">Drop XML here</span>
+          </div>
+          <div id="xmlListContainer">
+            <div class="list-empty">No XML loaded</div>
+          </div>
+        </div>
+        <div class="list-box drop-zone" id="pngListBox" data-type="png">
+          <div class="list-header">
+            <span class="material-symbols-outlined">image</span>
+            <span>Image Files</span>
+            <span class="drop-zone-badge">Drop PNG here</span>
+          </div>
+          <div id="pngListContainer">
+            <div class="list-empty">No images loaded</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="division-row">
+        <span class="material-symbols-outlined">compress</span>
+        <label>
+          Downscale factor
+          <select id="divisionSelect">
+            <option value="2" selected>2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            <option value="1">1</option>
+          </select>
+        </label>
+        <span class="division-hint"
+          >PNG + XML coordinates are divided by this value</span
+        >
+      </div>
+
+      <div class="aa-row">
+        <span class="material-symbols-outlined">auto_awesome</span>
+        <label>
+          Anti-aliasing
+          <input type="checkbox" id="aaCheckbox" checked />
+        </label>
+      </div>
+
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <div class="progress-label">
+          <span id="progressStage">Preparing…</span>
+          <span id="progressPercent">0%</span>
+        </div>
+      </div>
+
+      <button class="process-btn" id="processBtn">
+        <span class="material-symbols-outlined">play_arrow</span> Modify and
+        Resize
+      </button>
+
+      <div class="status-bar" aria-live="polite">
+        <span class="material-symbols-outlined">circle</span>
+        <span class="status-text" id="statusText">Ready</span>
       </div>
     </div>
 
-    <div class="aa-row">
-      <span class="material-symbols-outlined">auto_awesome</span>
-      <label>
-        Anti-aliasing
-        <input type="checkbox" id="aaCheckbox" checked />
-      </label>
+    <div class="modal-backdrop" id="modalBackdrop">
+      <div
+        class="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modalTitle"
+      >
+        <div class="modal-header" id="modalHeader">
+          <span class="material-symbols-outlined" id="modalIcon">info</span>
+          <span class="modal-title" id="modalTitle">Notice</span>
+        </div>
+        <div class="modal-body" id="modalBody"></div>
+        <div class="modal-actions" id="modalActions"></div>
+      </div>
     </div>
 
-    <button class="process-btn" id="processBtn">
-      <span class="material-symbols-outlined">play_arrow</span> Modify and Resize
-    </button>
-
-    <div class="status-bar">
-      <span class="material-symbols-outlined">circle</span>
-      <span class="status-text" id="statusText">Ready</span>
-    </div>
-  </div>
-
-  <script src="app.js"></script>
-</body>
+    <script src="app.js"></script>
+  </body>
 </html>
