@@ -5,7 +5,7 @@
   let pngFiles = [];
   let outputFolder = null;
   let isProcessing = false;
-  let currentDivision = 2;
+  const division = 2;
 
   const pngMetaCache = new Map();
   const xmlMetaCache = new Map();
@@ -17,7 +17,6 @@
   const processBtn = document.getElementById("processBtn");
   const aaCheckbox = document.getElementById("aaCheckbox");
   const clearAllBtn = document.getElementById("clearAllBtn");
-  const divisionSelect = document.getElementById("divisionSelect");
 
   const progressWrap = document.getElementById("progressWrap");
   const progressFill = document.getElementById("progressFill");
@@ -266,7 +265,7 @@
         .map((f, index) => {
           const meta = xmlMetaCache.get(fileKey(f.file)) || {};
           const dim = meta.texW
-            ? `<span class="dim-badge blue" title="Atlas ${meta.texW}×${meta.texH} → ${Math.max(1, Math.round(meta.texW / currentDivision))}×${Math.max(1, Math.round(meta.texH / currentDivision))}">${meta.texW}×${meta.texH}</span>`
+            ? `<span class="dim-badge blue" title="Atlas ${meta.texW}×${meta.texH} → ${Math.max(1, Math.round(meta.texW / division))}×${Math.max(1, Math.round(meta.texH / division))}">${meta.texW}×${meta.texH}</span>`
             : "";
           const count = meta.count
             ? `<span class="dim-badge" title="${meta.count} SubTextures">${meta.count}sp</span>`
@@ -293,7 +292,7 @@
             ? `<img class="thumb" src="${meta.thumbUrl}" alt="" loading="lazy" />`
             : `<span class="material-symbols-outlined">image</span>`;
           const dim = meta.width
-            ? `<span class="dim-badge" title="${meta.width}×${meta.height} → ${Math.max(1, Math.round(meta.width / currentDivision))}×${Math.max(1, Math.round(meta.height / currentDivision))}">${meta.width}×${meta.height}</span>`
+            ? `<span class="dim-badge" title="${meta.width}×${meta.height} → ${Math.max(1, Math.round(meta.width / division))}×${Math.max(1, Math.round(meta.height / division))}">${meta.width}×${meta.height}</span>`
             : "";
           return `<div class="list-item" data-index="${index}" data-type="png">
               ${thumb}
@@ -617,12 +616,6 @@
 
   clearAllBtn.addEventListener("click", clearAllFiles);
 
-  divisionSelect.addEventListener("change", () => {
-    currentDivision = parseInt(divisionSelect.value, 10) || 2;
-    renderLists();
-  });
-  currentDivision = parseInt(divisionSelect.value, 10) || 2;
-
   document
     .getElementById("selectOutputBtn")
     .addEventListener("click", async () => {
@@ -912,7 +905,6 @@
     processBtn.innerHTML = `<span class="material-symbols-outlined" style="animation:spin 1s linear infinite;">progress_activity</span> Processing...`;
     updateStatus("info", "Processing started...");
 
-    const division = currentDivision;
     const useAA = aaCheckbox.checked;
     const isBatch = xmlFiles.length > 1 || pngFiles.length > 1;
     const totalUnits = xmlFiles.length + pngFiles.length + (isBatch ? 1 : 0);

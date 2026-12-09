@@ -423,57 +423,6 @@ body {
   border-color: rgba(79, 195, 247, 0.25);
 }
 
-.division-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: rgba(26, 35, 126, 0.15);
-  border-radius: 40px;
-  padding: 8px 18px 8px 16px;
-  margin: 6px 0 12px;
-  border: 1px solid rgba(79, 195, 247, 0.08);
-  flex-wrap: wrap;
-}
-.division-row .material-symbols-outlined {
-  color: #4fc3f7;
-  font-size: 18px;
-}
-.division-row label {
-  color: #b0bec5;
-  font-weight: 500;
-  font-size: 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-}
-.division-row select {
-  appearance: none;
-  background: rgba(13, 17, 45, 0.7);
-  color: #4fc3f7;
-  border: 2px solid #2c3e6b;
-  border-radius: 10px;
-  padding: 6px 30px 6px 12px;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  font-family: inherit;
-  transition: 0.15s;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='%234FC3F7'><path d='M7 10l5 5 5-5z'/></svg>");
-  background-repeat: no-repeat;
-  background-position: right 8px center;
-}
-.division-row select:hover,
-.division-row select:focus {
-  border-color: #4fc3f7;
-  outline: none;
-}
-.division-hint {
-  color: #78909c;
-  font-size: 12px;
-  margin-left: auto;
-}
-
 .aa-row {
   display: flex;
   align-items: center;
@@ -751,9 +700,6 @@ body {
   }
   .list-item .file-name {
     white-space: normal;
-  }
-  .division-hint {
-    display: none;
   }
 }
 
