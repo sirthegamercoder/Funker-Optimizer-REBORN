@@ -81,22 +81,8 @@ body {
 }
 
 @supports (-webkit-touch-callout: none) {
-  .icon-heart {
-    transform: translateY(1px);
-  }
-  .icon-star {
-    transform: translateY(3px);
-  }
-}
-
-@supports (-webkit-appearance: none) and (not (overflow: -webkit-marquee)) and
-  (not (-ms-ime-align: auto)) and (not (-moz-appearance: none)) {
-  .icon-heart {
-    transform: translateY(1px);
-  }
-  .icon-star {
-    transform: translateY(3px);
-  }
+  .icon-heart { transform: translateY(1px); }
+  .icon-star { transform: translateY(3px); }
 }
 
 .m3-title-large {
@@ -321,7 +307,7 @@ body {
 .drop-zone-badge {
   margin-left: auto;
   font-size: 10px;
-  color: #546e7a;
+  color: #90a4ae;
   background: rgba(79, 195, 247, 0.05);
   padding: 2px 10px;
   border-radius: 20px;
@@ -362,7 +348,7 @@ body {
 .list-item .remove-btn {
   background: none;
   border: none;
-  color: #546e7a;
+  color: #78909c;
   cursor: pointer;
   padding: 2px;
   display: flex;
@@ -377,7 +363,7 @@ body {
 }
 .list-item .remove-btn .material-symbols-outlined {
   font-size: 18px;
-  color: #546e7a;
+  color: #78909c;
 }
 .list-item .remove-btn:hover {
   background: rgba(244, 67, 54, 0.15);
@@ -388,7 +374,7 @@ body {
 }
 
 .list-empty {
-  color: #546e7a;
+  color: #90a4ae;
   font-size: 12px;
   padding: 12px 8px;
   font-style: italic;
@@ -720,4 +706,34 @@ body {
   .list-item .dim-badge {
     display: none;
   }
+}
+
+.m3-btn:focus-visible,
+.process-btn:focus-visible,
+.remove-btn:focus-visible,
+.aa-row input[type="checkbox"]:focus-visible,
+#cancelBtn:focus-visible {
+  outline: 2px solid #4fc3f7;
+  outline-offset: 2px;
+}
+
+.list-item[data-has-error="1"] {
+  background: rgba(244, 67, 54, 0.08);
+}
+
+.list-item .dim-badge.red {
+  color: #f44336;
+  background: rgba(244, 67, 54, 0.12);
+  border-color: rgba(244, 67, 54, 0.35);
+  font-weight: 700;
+}
+
+.progress-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.progress-actions .m3-btn {
+  padding: 6px 14px;
+  font-size: 12px;
 }

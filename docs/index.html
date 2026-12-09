@@ -135,6 +135,11 @@
           <span id="progressStage">Preparing…</span>
           <span id="progressPercent">0%</span>
         </div>
+        <div class="progress-actions">
+          <button class="m3-btn m3-btn-outlined" id="cancelBtn" title="Cancel after the current file finishes">
+            <span class="material-symbols-outlined">cancel</span> Cancel
+          </button>
+        </div>
       </div>
 
       <button class="process-btn" id="processBtn">
@@ -159,7 +164,7 @@
           <span class="material-symbols-outlined" id="modalIcon">info</span>
           <span class="modal-title" id="modalTitle">Notice</span>
         </div>
-        <div class="modal-body" id="modalBody"></div>
+        <div class="modal-body" id="modalBody" aria-live="assertive"></div>
         <div class="modal-actions" id="modalActions"></div>
       </div>
     </div>

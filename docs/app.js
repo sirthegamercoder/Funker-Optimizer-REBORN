@@ -5,6 +5,8 @@
   let pngFiles = [];
   let outputFolder = null;
   let isProcessing = false;
+  let cancelRequested = false;
+  let lastErrorMap = new Map();
   const division = 2;
 
   const pngMetaCache = new Map();
@@ -15,6 +17,7 @@
   const outputFolderLabel = document.getElementById("outputFolderLabel");
   const statusText = document.getElementById("statusText");
   const processBtn = document.getElementById("processBtn");
+  const PROCESS_BTN_HTML = `<span class="material-symbols-outlined">play_arrow</span> Modify and Resize`;
   const aaCheckbox = document.getElementById("aaCheckbox");
   const clearAllBtn = document.getElementById("clearAllBtn");
 
@@ -45,9 +48,14 @@
   }
 
   let modalResolve = null;
+  let lastFocusedBeforeModal = null;
 
   function closeModal(result) {
     modalBackdrop.classList.remove("show");
+    if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === "function") {
+      try { lastFocusedBeforeModal.focus(); } catch (_) {}
+    }
+    lastFocusedBeforeModal = null;
     if (modalResolve) {
       const r = modalResolve;
       modalResolve = null;
@@ -63,6 +71,7 @@
   }) {
     return new Promise((resolve) => {
       modalResolve = resolve;
+      lastFocusedBeforeModal = document.activeElement;
 
       const iconName =
         type === "error"
@@ -74,6 +83,10 @@
               : "info";
       modalIcon.textContent = iconName;
       modalIcon.parentElement.className = "modal-header " + type;
+      modalBackdrop.querySelector(".modal")?.setAttribute(
+        "role",
+        type === "error" || type === "warning" ? "alertdialog" : "dialog",
+      );
       modalTitle.textContent = title;
       modalBody.textContent = message;
 
@@ -116,12 +129,72 @@
       ],
     });
 
+  function showPromptModal({ title, message, defaultValue = "" }) {
+    return new Promise((resolve) => {
+      lastFocusedBeforeModal = document.activeElement;
+
+      modalIcon.textContent = "edit";
+      modalIcon.parentElement.className = "modal-header info";
+      modalTitle.textContent = title;
+      modalBody.textContent = message;
+
+      modalActions.innerHTML = "";
+      const input = document.createElement("input");
+      input.type = "text";
+      input.className = "m3-text-input";
+      input.value = defaultValue;
+      input.style.cssText =
+        "flex:1;min-width:0;background:rgba(13,17,45,.6);border:1px solid #2c3e6b;border-radius:8px;padding:8px 12px;color:#e0e0e0;font-family:inherit;font-size:14px;";
+      modalBody.appendChild(document.createElement("div")).appendChild(input);
+      modalBackdrop.querySelector(".modal")?.setAttribute("role", "dialog");
+
+      const cancelBtn = document.createElement("button");
+      cancelBtn.className = "m3-btn m3-btn-outlined";
+      cancelBtn.textContent = "Cancel";
+      cancelBtn.addEventListener("click", () => closeModal(null));
+
+      const okBtn = document.createElement("button");
+      okBtn.className = "m3-btn";
+      okBtn.textContent = "Set";
+      okBtn.addEventListener("click", () => closeModal(input.value));
+
+      modalActions.appendChild(cancelBtn);
+      modalActions.appendChild(okBtn);
+
+      modalResolve = resolve;
+      modalBackdrop.classList.add("show");
+      setTimeout(() => {
+        input.focus();
+        input.select();
+      }, 60);
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") closeModal(input.value);
+      });
+    });
+  }
   modalBackdrop.addEventListener("click", (e) => {
     if (e.target === modalBackdrop) closeModal(false);
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && modalBackdrop.classList.contains("show")) {
       closeModal(false);
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (!modalBackdrop.classList.contains("show")) return;
+    if (e.key !== "Tab") return;
+    const focusables = modalBackdrop.querySelectorAll(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+    );
+    if (focusables.length === 0) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
     }
   });
 
@@ -159,12 +232,11 @@
     return results;
   }
 
+  const pngThumbUrls = new Set();
+
   async function generatePngMeta(entry) {
     const key = fileKey(entry.file);
     if (pngMetaCache.has(key)) return pngMetaCache.get(key);
-
-    const placeholder = { thumbUrl: null, width: 0, height: 0 };
-    pngMetaCache.set(key, placeholder);
 
     try {
       const buffer = await entry.file.arrayBuffer();
@@ -186,6 +258,7 @@
 
       const blob = await new Promise((r) => c.toBlob(r, "image/png"));
       const thumbUrl = blob ? URL.createObjectURL(blob) : null;
+      if (thumbUrl) pngThumbUrls.add(thumbUrl);
 
       const meta = {
         thumbUrl,
@@ -197,17 +270,13 @@
       return meta;
     } catch (e) {
       console.warn("PNG meta failed:", entry.name, e);
-      pngMetaCache.set(key, placeholder);
-      return placeholder;
+      return { thumbUrl: null, width: 0, height: 0 };
     }
   }
 
   async function generateXmlMeta(entry) {
     const key = fileKey(entry.file);
     if (xmlMetaCache.has(key)) return xmlMetaCache.get(key);
-
-    const placeholder = { texW: 0, texH: 0, count: 0 };
-    xmlMetaCache.set(key, placeholder);
 
     try {
       const text = await entry.file.text();
@@ -245,16 +314,15 @@
       return meta;
     } catch (e) {
       console.warn("XML meta failed:", entry.name, e);
-      xmlMetaCache.set(key, placeholder);
-      return placeholder;
+      return { texW: 0, texH: 0, count: 0 };
     }
   }
 
   function refreshXmlMeta(entries) {
-    Promise.all(entries.map(generateXmlMeta)).then(() => renderLists());
+    Promise.all(entries.map(generateXmlMeta)).then(scheduleRender);
   }
   function refreshPngMeta(entries) {
-    Promise.all(entries.map(generatePngMeta)).then(() => renderLists());
+    Promise.all(entries.map(generatePngMeta)).then(scheduleRender);
   }
 
   function renderLists() {
@@ -270,10 +338,14 @@
           const count = meta.count
             ? `<span class="dim-badge" title="${meta.count} SubTextures">${meta.count}sp</span>`
             : "";
-          return `<div class="list-item" data-index="${index}" data-type="xml">
+          const err = lastErrorMap.get(fileKey(f.file));
+          const errBadge = err
+            ? `<span class="dim-badge red" title="${escapeHtml(err)}">!</span>`
+            : "";
+          return `<div class="list-item" data-index="${index}" data-type="xml"${err ? ' data-has-error="1"' : ""}>
               <span class="material-symbols-outlined">description</span>
               <span class="file-name" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</span>
-              ${dim}${count}
+              ${errBadge}${dim}${count}
               <button class="remove-btn" data-index="${index}" data-type="xml" title="Remove file" aria-label="Remove ${escapeHtml(f.name)}">
                 <span class="material-symbols-outlined">close</span>
               </button>
@@ -294,10 +366,14 @@
           const dim = meta.width
             ? `<span class="dim-badge" title="${meta.width}×${meta.height} → ${Math.max(1, Math.round(meta.width / division))}×${Math.max(1, Math.round(meta.height / division))}">${meta.width}×${meta.height}</span>`
             : "";
-          return `<div class="list-item" data-index="${index}" data-type="png">
+          const err = lastErrorMap.get(fileKey(f.file));
+          const errBadge = err
+            ? `<span class="dim-badge red" title="${escapeHtml(err)}">!</span>`
+            : "";
+          return `<div class="list-item" data-index="${index}" data-type="png"${err ? ' data-has-error="1"' : ""}>
               ${thumb}
               <span class="file-name" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</span>
-              ${dim}
+              ${errBadge}${dim}
               <button class="remove-btn" data-index="${index}" data-type="png" title="Remove file" aria-label="Remove ${escapeHtml(f.name)}">
                 <span class="material-symbols-outlined">close</span>
               </button>
@@ -308,13 +384,36 @@
 
     updateClearAllButton();
     updateStatus("files");
+    updateProcessButtonState();
+  }
+
+  let renderScheduled = false;
+
+  function scheduleRender() {
+    if (renderScheduled) return;
+    renderScheduled = true;
+    requestAnimationFrame(() => {
+      renderScheduled = false;
+      renderLists();
+    });
   }
 
   function removeFile(type, index) {
     if (type === "xml") {
-      xmlFiles.splice(index, 1);
+      const removed = xmlFiles.splice(index, 1)[0];
+      if (removed) lastErrorMap.delete(fileKey(removed.file));
     } else if (type === "png") {
-      pngFiles.splice(index, 1);
+      const removed = pngFiles.splice(index, 1)[0];
+      if (removed) {
+        lastErrorMap.delete(fileKey(removed.file));
+        const key = fileKey(removed.file);
+        const meta = pngMetaCache.get(key);
+        if (meta && meta.thumbUrl) {
+          URL.revokeObjectURL(meta.thumbUrl);
+          pngThumbUrls.delete(meta.thumbUrl);
+        }
+        pngMetaCache.delete(key);
+      }
     }
     renderLists();
   }
@@ -327,8 +426,13 @@
       { title: "Clear all files", okLabel: "Clear All", type: "warning" },
     );
     if (confirmed) {
+      for (const url of pngThumbUrls) URL.revokeObjectURL(url);
+      pngThumbUrls.clear();
+      pngMetaCache.clear();
+      xmlMetaCache.clear();
       xmlFiles = [];
       pngFiles = [];
+      lastErrorMap = new Map();
       renderLists();
       updateStatus("info", "All files cleared");
     }
@@ -358,6 +462,17 @@
     } else {
       statusText.textContent = msg || "Ready";
     }
+  }
+
+  function updateProcessButtonState() {
+    const hasFiles = xmlFiles.length + pngFiles.length > 0;
+    const hasOutput = !!outputFolder;
+    processBtn.disabled = !hasFiles || !hasOutput || isProcessing;
+    processBtn.title = !hasFiles
+      ? "Load XML/PNG files first"
+      : !hasOutput
+        ? "Select an output folder first"
+        : "";
   }
 
   function mergeFiles(existing, incoming) {
@@ -455,29 +570,54 @@
     pngListContainer.addEventListener("click", handler);
   }
 
+  const MAX_DEPTH = 10;
+  const MAX_TOTAL_FILES = 5000;
+
   function readAllEntries(entries) {
     const allFiles = [];
-    const processEntry = (entry) =>
+    let fileCount = 0;
+    let aborted = false;
+
+    const processEntry = (entry, depth = 0) =>
       new Promise((resolve) => {
+        if (aborted) return resolve();
+        if (depth > MAX_DEPTH) {
+          aborted = true;
+          updateStatus("info", `Folder too deep (>${MAX_DEPTH} levels). Aborted.`);
+          return resolve();
+        }
         if (entry.isFile) {
           entry.file((file) => {
+            fileCount++;
+            if (fileCount > MAX_TOTAL_FILES) {
+              aborted = true;
+              updateStatus(
+                "info",
+                `Too many files (>${MAX_TOTAL_FILES}). Aborted.`,
+              );
+              return resolve();
+            }
             allFiles.push(file);
             resolve();
-          });
+          }, () => resolve());
         } else if (entry.isDirectory) {
           const reader = entry.createReader();
           const readEntries = () => {
-            reader.readEntries((batch) => {
-              if (batch.length === 0) resolve();
-              else Promise.all(batch.map(processEntry)).then(readEntries);
-            });
+            reader.readEntries(
+              (batch) => {
+                if (aborted || batch.length === 0) resolve();
+                else Promise.all(batch.map((e) => processEntry(e, depth + 1))).then(readEntries);
+              },
+              () => resolve(),
+            );
           };
           readEntries();
         } else {
           resolve();
         }
       });
-    return Promise.all(entries.map(processEntry)).then(() => allFiles);
+
+    return Promise.all(entries.map((e) => processEntry(e))).then(() => allFiles);
   }
 
   function getEntriesFromDataTransfer(dataTransfer) {
@@ -582,8 +722,8 @@
       );
 
       let loaded = false;
-      if (xmlDropped.length > 0) loaded = handleFiles(xmlDropped, "xml");
-      if (pngDropped.length > 0) loaded = handleFiles(pngDropped, "png");
+      if (xmlDropped.length > 0) loaded = handleFiles(xmlDropped, "xml") || loaded;
+      if (pngDropped.length > 0) loaded = handleFiles(pngDropped, "png") || loaded;
       if (!loaded) updateStatus("info", "No valid XML or PNG files found");
     });
   }
@@ -614,6 +754,11 @@
     input.click();
   });
 
+  document.getElementById("cancelBtn")?.addEventListener("click", () => {
+      cancelRequested = true;
+      updateStatus("info", "Cancelling… (finishing current file)");
+    });
+
   clearAllBtn.addEventListener("click", clearAllFiles);
 
   document
@@ -637,31 +782,26 @@
           outputFolder = dir;
           outputFolderLabel.textContent = dir.name;
           updateStatus("info", `Output: ${dir.name}`);
+          updateProcessButtonState();
         } catch (err) {
           if (err.name !== "AbortError") {
             await showAlert("Folder error: " + err.message, { type: "error" });
           }
         }
       } else {
-        const folderName = await showModal({
-          type: "info",
+        const name = await showPromptModal({
           title: "Output folder name",
           message:
-            "Your browser doesn't support choosing a folder directly.\nFiles will be downloaded instead.\n\nEnter a name to display:",
-          buttons: [
-            { label: "Skip", value: null },
-            { label: "Set", value: "__prompt__", primary: true },
-          ],
+            "Your browser doesn't support choosing a folder directly. Files will be downloaded instead. Enter a name to display:",
+          defaultValue: "optimized_output",
         });
-        if (folderName === "__prompt__") {
-          const name = prompt("Enter output folder name:", "optimized_output");
-          if (name && name.trim()) {
-            outputFolder = { name: name.trim(), _fallback: true };
-            outputFolderLabel.textContent = name.trim();
-            updateStatus("info", `Output: ${name.trim()} (download mode)`);
-          } else {
-            updateStatus("info", "Output folder not set");
-          }
+        if (name && name.trim()) {
+          outputFolder = { name: name.trim(), _fallback: true };
+          outputFolderLabel.textContent = name.trim();
+          updateStatus("info", `Output: ${name.trim()} (download mode)`);
+          updateProcessButtonState();
+        } else {
+          updateStatus("info", "Output folder not set");
         }
       }
     });
@@ -673,6 +813,9 @@
     let result = num / division;
     if (["x", "y", "frameX", "frameY"].includes(attr)) {
       result = Math.round(result * 2) / 2;
+      return String(result);
+    } else if (attr === "frameWidth" || attr === "frameHeight") {
+      result = Math.max(0, Math.round(result));
       return String(result);
     } else {
       result = Math.round(result);
@@ -728,10 +871,12 @@
 
     const serializer = new XMLSerializer();
     let result = serializer.serializeToString(xmlDoc);
-    if (!result.startsWith("<?xml"))
-      result = '<?xml version="1.0" encoding="UTF-8"?>\n' + result;
-    return result;
+
+    result = result.replace(/^\s*<\?xml[^?]*\?>\s*/i, "");
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + result;
   }
+
+  const MAX_CANVAS_DIM = 16384;
 
   async function resizePngToBlob(arrayBuffer, division, useAA) {
     const bitmap = await createImageBitmap(
@@ -739,6 +884,12 @@
     );
     const newWidth = Math.max(1, Math.round(bitmap.width / division));
     const newHeight = Math.max(1, Math.round(bitmap.height / division));
+    if (newWidth > MAX_CANVAS_DIM || newHeight > MAX_CANVAS_DIM) {
+      bitmap.close?.();
+      throw new Error(
+        `Result ${newWidth}×${newHeight} exceeds canvas limit ${MAX_CANVAS_DIM}`,
+      );
+    }
 
     const canvas = document.createElement("canvas");
     canvas.width = newWidth;
@@ -764,6 +915,9 @@
         const script = document.createElement("script");
         script.src =
           "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+        script.integrity =
+          "sha512-XMVd28F1oH/O71fzwBnV7HucLxVwtxf26XV8P4wPk26EDxuGZ91N8bsOttmnomcCD3CS5ZMRL50H0GgOHvegtg==";
+        script.crossOrigin = "anonymous";
         script.onload = () => {
           createZipWithJSZip(files).then(resolve).catch(reject);
         };
@@ -813,6 +967,7 @@
         return;
       } catch (e) {
         console.warn("FS fallback", e);
+        updateStatus("info", `Saved ${fileName} to Downloads (folder write failed)`);
       }
     }
     const url = URL.createObjectURL(blob);
@@ -848,6 +1003,7 @@
         return;
       } catch (e) {
         console.warn("FS fallback", e);
+        updateStatus("info", `Saved ${fileName} to Downloads (folder write failed)`);
       }
     }
 
@@ -885,9 +1041,10 @@
       "requestPermission" in outputFolder
     ) {
       try {
-        const perm = await outputFolder.requestPermission({
-          mode: "readwrite",
-        });
+        let perm = await outputFolder.queryPermission?.({ mode: "readwrite" });
+        if (perm !== "granted") {
+          perm = await outputFolder.requestPermission({ mode: "readwrite" });
+        }
         if (perm !== "granted") {
           await showAlert("Write permission to the output folder was denied.", {
             type: "error",
@@ -900,13 +1057,29 @@
       }
     }
 
+    const useAA = aaCheckbox.checked;
+    const isBatch = xmlFiles.length > 1 || pngFiles.length > 1;
+    const totalBytes = [...xmlFiles, ...pngFiles].reduce(
+      (s, f) => s + (f.file.size || 0),
+      0,
+    );
+    if (isBatch && totalBytes > 512 * 1024 * 1024) {
+      const ok = await showConfirm(
+        `This batch is ~${Math.round(totalBytes / 1024 / 1024)} MB. All files are held in memory before zipping and may crash the tab.\n\nContinue?`,
+        { title: "Large batch", okLabel: "Continue", type: "warning" },
+      );
+      if (!ok) {
+        updateStatus("info", "Cancelled (large batch)");
+        return;
+      }
+    }
+
     isProcessing = true;
+    lastErrorMap = new Map();
     processBtn.disabled = true;
     processBtn.innerHTML = `<span class="material-symbols-outlined" style="animation:spin 1s linear infinite;">progress_activity</span> Processing...`;
     updateStatus("info", "Processing started...");
 
-    const useAA = aaCheckbox.checked;
-    const isBatch = xmlFiles.length > 1 || pngFiles.length > 1;
     const totalUnits = xmlFiles.length + pngFiles.length + (isBatch ? 1 : 0);
 
     let doneUnits = 0;
@@ -916,12 +1089,14 @@
     };
 
     showProgress(true);
+    cancelRequested = false;
     setProgress(0, "Starting…");
 
     const processedFiles = [];
     let xmlProcessed = 0;
     let pngProcessed = 0;
     const errors = [];
+    const errorMap = new Map();
 
     const HW = navigator.hardwareConcurrency || 4;
     const XML_CONCURRENCY = Math.min(4, HW, Math.max(1, xmlFiles.length));
@@ -941,8 +1116,12 @@
 
         for (let i = 0; i < xmlResults.length; i++) {
           const r = xmlResults[i];
+          if (cancelRequested) 
+            break;
           if (!r.ok) {
-            errors.push(`XML ${xmlFiles[i].name}: ${r.error.message}`);
+            const msg = `XML ${xmlFiles[i].name}: ${r.error.message}`;
+            errors.push(msg);
+            errorMap.set(fileKey(xmlFiles[i].file), r.error.message);
           } else {
             if (isBatch) processedFiles.push(r.value);
             else await saveFile(r.value.data, r.value.name, "application/xml");
@@ -965,8 +1144,12 @@
 
         for (let i = 0; i < pngResults.length; i++) {
           const r = pngResults[i];
+          if (cancelRequested) 
+            break;
           if (!r.ok) {
-            errors.push(`PNG ${pngFiles[i].name}: ${r.error.message}`);
+            const msg = `PNG ${pngFiles[i].name}: ${r.error.message}`;
+            errors.push(msg);
+            errorMap.set(fileKey(pngFiles[i].file), r.error.message);
           } else {
             if (isBatch) processedFiles.push(r.value);
             else await saveFile(r.value.data, r.value.name, "image/png");
@@ -976,13 +1159,19 @@
         }
       }
 
-      if (isBatch && processedFiles.length > 0) {
-        setProgress(doneUnits / Math.max(1, totalUnits), "Creating ZIP…");
-        try {
-          const zipBlob = await createZipBlob(processedFiles);
-          await saveZipFile(zipBlob, "optimized_characters.zip");
-        } catch (e) {
-          errors.push(`ZIP creation: ${e.message}`);
+      if (cancelRequested) {
+        errors.push("Cancelled by user");
+      }
+
+      if (isBatch && !cancelRequested) {
+        if (processedFiles.length > 0) {
+          setProgress(doneUnits / Math.max(1, totalUnits), "Creating ZIP…");
+          try {
+            const zipBlob = await createZipBlob(processedFiles);
+            await saveZipFile(zipBlob, "optimized_characters.zip");
+          } catch (e) {
+            errors.push(`ZIP creation: ${e.message}`);
+          }
         }
         bump("ZIP done");
       }
@@ -1011,6 +1200,7 @@
         });
       }
       updateStatus("info", msg);
+      renderLists();
     } catch (err) {
       console.error(err);
       await showAlert("Error: " + err.message, {
@@ -1020,14 +1210,20 @@
       updateStatus("info", err.message);
     } finally {
       isProcessing = false;
-      processBtn.disabled = false;
-      processBtn.innerHTML = `<span class="material-symbols-outlined">play_arrow</span> Modify and Resize`;
+      updateProcessButtonState();
+      processBtn.innerHTML = PROCESS_BTN_HTML;
       showProgress(false);
     }
   }
 
   processBtn.addEventListener("click", processFiles);
 
+  window.addEventListener("beforeunload", () => {
+    for (const url of pngThumbUrls) URL.revokeObjectURL(url);
+    pngThumbUrls.clear();
+  });
+
+  updateProcessButtonState();
   setupDragAndDrop();
   setupListDelegation();
   renderLists();
