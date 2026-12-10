@@ -52,8 +52,13 @@
 
   function closeModal(result) {
     modalBackdrop.classList.remove("show");
-    if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === "function") {
-      try { lastFocusedBeforeModal.focus(); } catch (_) {}
+    if (
+      lastFocusedBeforeModal &&
+      typeof lastFocusedBeforeModal.focus === "function"
+    ) {
+      try {
+        lastFocusedBeforeModal.focus();
+      } catch (_) {}
     }
     lastFocusedBeforeModal = null;
     if (modalResolve) {
@@ -83,10 +88,12 @@
               : "info";
       modalIcon.textContent = iconName;
       modalIcon.parentElement.className = "modal-header " + type;
-      modalBackdrop.querySelector(".modal")?.setAttribute(
-        "role",
-        type === "error" || type === "warning" ? "alertdialog" : "dialog",
-      );
+      modalBackdrop
+        .querySelector(".modal")
+        ?.setAttribute(
+          "role",
+          type === "error" || type === "warning" ? "alertdialog" : "dialog",
+        );
       modalTitle.textContent = title;
       modalBody.textContent = message;
 
@@ -583,30 +590,39 @@
         if (aborted) return resolve();
         if (depth > MAX_DEPTH) {
           aborted = true;
-          updateStatus("info", `Folder too deep (>${MAX_DEPTH} levels). Aborted.`);
+          updateStatus(
+            "info",
+            `Folder too deep (>${MAX_DEPTH} levels). Aborted.`,
+          );
           return resolve();
         }
         if (entry.isFile) {
-          entry.file((file) => {
-            fileCount++;
-            if (fileCount > MAX_TOTAL_FILES) {
-              aborted = true;
-              updateStatus(
-                "info",
-                `Too many files (>${MAX_TOTAL_FILES}). Aborted.`,
-              );
-              return resolve();
-            }
-            allFiles.push(file);
-            resolve();
-          }, () => resolve());
+          entry.file(
+            (file) => {
+              fileCount++;
+              if (fileCount > MAX_TOTAL_FILES) {
+                aborted = true;
+                updateStatus(
+                  "info",
+                  `Too many files (>${MAX_TOTAL_FILES}). Aborted.`,
+                );
+                return resolve();
+              }
+              allFiles.push(file);
+              resolve();
+            },
+            () => resolve(),
+          );
         } else if (entry.isDirectory) {
           const reader = entry.createReader();
           const readEntries = () => {
             reader.readEntries(
               (batch) => {
                 if (aborted || batch.length === 0) resolve();
-                else Promise.all(batch.map((e) => processEntry(e, depth + 1))).then(readEntries);
+                else
+                  Promise.all(
+                    batch.map((e) => processEntry(e, depth + 1)),
+                  ).then(readEntries);
               },
               () => resolve(),
             );
@@ -617,7 +633,9 @@
         }
       });
 
-    return Promise.all(entries.map((e) => processEntry(e))).then(() => allFiles);
+    return Promise.all(entries.map((e) => processEntry(e))).then(
+      () => allFiles,
+    );
   }
 
   function getEntriesFromDataTransfer(dataTransfer) {
@@ -722,8 +740,10 @@
       );
 
       let loaded = false;
-      if (xmlDropped.length > 0) loaded = handleFiles(xmlDropped, "xml") || loaded;
-      if (pngDropped.length > 0) loaded = handleFiles(pngDropped, "png") || loaded;
+      if (xmlDropped.length > 0)
+        loaded = handleFiles(xmlDropped, "xml") || loaded;
+      if (pngDropped.length > 0)
+        loaded = handleFiles(pngDropped, "png") || loaded;
       if (!loaded) updateStatus("info", "No valid XML or PNG files found");
     });
   }
@@ -755,9 +775,9 @@
   });
 
   document.getElementById("cancelBtn")?.addEventListener("click", () => {
-      cancelRequested = true;
-      updateStatus("info", "Cancelling… (finishing current file)");
-    });
+    cancelRequested = true;
+    updateStatus("info", "Cancelling… (finishing current file)");
+  });
 
   clearAllBtn.addEventListener("click", clearAllFiles);
 
@@ -967,7 +987,10 @@
         return;
       } catch (e) {
         console.warn("FS fallback", e);
-        updateStatus("info", `Saved ${fileName} to Downloads (folder write failed)`);
+        updateStatus(
+          "info",
+          `Saved ${fileName} to Downloads (folder write failed)`,
+        );
       }
     }
     const url = URL.createObjectURL(blob);
@@ -1003,7 +1026,10 @@
         return;
       } catch (e) {
         console.warn("FS fallback", e);
-        updateStatus("info", `Saved ${fileName} to Downloads (folder write failed)`);
+        updateStatus(
+          "info",
+          `Saved ${fileName} to Downloads (folder write failed)`,
+        );
       }
     }
 
@@ -1116,8 +1142,7 @@
 
         for (let i = 0; i < xmlResults.length; i++) {
           const r = xmlResults[i];
-          if (cancelRequested) 
-            break;
+          if (cancelRequested) break;
           if (!r.ok) {
             const msg = `XML ${xmlFiles[i].name}: ${r.error.message}`;
             errors.push(msg);
@@ -1144,8 +1169,7 @@
 
         for (let i = 0; i < pngResults.length; i++) {
           const r = pngResults[i];
-          if (cancelRequested) 
-            break;
+          if (cancelRequested) break;
           if (!r.ok) {
             const msg = `PNG ${pngFiles[i].name}: ${r.error.message}`;
             errors.push(msg);

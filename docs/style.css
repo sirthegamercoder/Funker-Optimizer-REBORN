@@ -81,8 +81,12 @@ body {
 }
 
 @supports (-webkit-touch-callout: none) {
-  .icon-heart { transform: translateY(1px); }
-  .icon-star { transform: translateY(3px); }
+  .icon-heart {
+    transform: translateY(1px);
+  }
+  .icon-star {
+    transform: translateY(3px);
+  }
 }
 
 .m3-title-large {
